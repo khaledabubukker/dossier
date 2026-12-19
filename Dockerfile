@@ -16,7 +16,7 @@ FROM docker:28-cli AS dockercli
 FROM python:3.13-slim AS runtime
 LABEL org.opencontainers.image.title="Dossier" \
       org.opencontainers.image.description="Incident triage agent. Proposes; never applies." \
-      org.opencontainers.image.source="https://github.com/CHANGE_ME/dossier" \
+      org.opencontainers.image.source="https://github.com/khaledabubukker/dossier" \
       org.opencontainers.image.licenses="MIT"
 
 ENV PYTHONUNBUFFERED=1 \

@@ -1,0 +1,17 @@
+# Free public demo on Render. Runs the offline stub model: no API key, no cost.
+# The sandbox is off because a free web service gives no Docker socket.
+services:
+  - type: web
+    name: dossier
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: demo
+      - key: DOSSIER_STUB_LLM
+        value: "1"
+      - key: PORT
+        value: "8080"
