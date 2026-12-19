@@ -120,12 +120,19 @@ jobs:
           severity: CRITICAL,HIGH
           exit-code: '0'
 
-      - name: Publish findings
-        if: always() && hashFiles('trivy-*.sarif') != ''
+      - name: Publish dependency findings
+        if: always() && hashFiles('trivy-fs.sarif') != ''
         uses: github/codeql-action/upload-sarif@v4
         with:
-          sarif_file: .
-          category: trivy
+          sarif_file: trivy-fs.sarif
+          category: trivy-fs
+
+      - name: Publish image findings
+        if: always() && hashFiles('trivy-image.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-image.sarif
+          category: trivy-image
 
   sandbox-isolation:
     name: Verify sandbox isolation
