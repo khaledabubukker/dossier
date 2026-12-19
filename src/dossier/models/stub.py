@@ -28,8 +28,8 @@ _SEVERITY_RULES: list[tuple[str, str, int]] = [
 ]
 
 _COMPONENT_RULES: list[tuple[str, str, int]] = [
-    (r"\bqueuepool\b", "database", 4),
-    (r"\bconnection pool\b", "database", 4),
+    (r"\bqueuepool\b", "database", 8),
+    (r"\bconnection pool\b", "database", 6),
     (r"\b(max_connections|active sessions)\b", "database", 3),
     (r"\b(database|postgres|oracle|mysql)\b", "database", 2),
     (r"\b(query|queries|db cpu)\b", "database", 1),

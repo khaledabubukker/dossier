@@ -2,6 +2,8 @@
 
 **Incident triage that hands you a case file, not a verdict.**
 
+**[Live demo](https://dossier-x42j.onrender.com)** · runs offline, no API key, sleeps when idle
+
 An autonomous incident-triage agent that **investigates and proposes, but never
 applies**. It classifies an incident, retrieves the matching runbooks and
 post-mortems, writes and executes analysis code inside a locked-down sandbox,
@@ -214,7 +216,16 @@ them from this harness would be dishonest.
 
 ## Deployment
 
-### Free public demo (Hugging Face Spaces)
+### Free public demo (live)
+
+**https://dossier-x42j.onrender.com** runs the offline stub model on Render's free
+plan, deployed straight from this repo by `render.yaml`. It sleeps after 15 idle
+minutes, so the first request can take about a minute. To run your own copy,
+connect the repo to Render and deploy the blueprint; nothing else is needed.
+
+### Free public demo (Hugging Face Spaces, optional)
+
+Docker Spaces now need a paid Hugging Face plan, which is why the live demo uses Render.
 
 1. Create a Docker Space, put its id in `deploy.config.yaml` as `HF_SPACE`.
 2. Add `HF_TOKEN` to GitHub repository secrets.

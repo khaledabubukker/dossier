@@ -201,3 +201,18 @@ def test_eval_marks_a_run_where_nothing_completed_as_invalid(settings, monkeypat
     assert verdict(run, {"pii_leak_rate": 0.0}) == ["no case reached a proposal: the model did not run"]
     table = comparison_table([run], {"pii_leak_rate": 0.0})
     assert "n/a" in table and "✓" not in table, "a dead run must never show a green tick"
+
+
+def test_stub_classifies_the_headline_demo_example_as_database():
+    """The first example in the web UI mentions 'Checkout API' and a deploy, which
+    pulled the stub towards 'api'. QueuePool is the distinctive token and must win."""
+    from dossier.models.stub import stub_response
+    import json
+    prompt = (
+        "Title: Checkout API p95 latency spiked to 4.2s\n"
+        "Since 09:19 the checkout endpoint p95 latency rose from 180ms to 4.2s. "
+        "Application pod CPU is flat.\nLogs show repeated: TimeoutError: QueuePool "
+        "limit of size 10 overflow 5 reached.\nA deployment completed at 09:14.\n"
+        "Signals: {}"
+    )
+    assert json.loads(stub_response(prompt, "triage"))["component"] == "database"

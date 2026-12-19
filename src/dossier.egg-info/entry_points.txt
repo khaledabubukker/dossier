@@ -1,0 +1,2 @@
+[console_scripts]
+dossier = dossier.__main__:main
