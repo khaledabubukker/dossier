@@ -24,6 +24,9 @@ jobs:
   gate:
     name: Quality gate
     uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      security-events: write   # the scan job uploads SARIF findings
 
   demo:
     name: Free public demo (Hugging Face Space)
