@@ -206,8 +206,9 @@ def test_eval_marks_a_run_where_nothing_completed_as_invalid(settings, monkeypat
 def test_stub_classifies_the_headline_demo_example_as_database():
     """The first example in the web UI mentions 'Checkout API' and a deploy, which
     pulled the stub towards 'api'. QueuePool is the distinctive token and must win."""
-    from dossier.models.stub import stub_response
     import json
+
+    from dossier.models.stub import stub_response
     prompt = (
         "Title: Checkout API p95 latency spiked to 4.2s\n"
         "Since 09:19 the checkout endpoint p95 latency rose from 180ms to 4.2s. "
