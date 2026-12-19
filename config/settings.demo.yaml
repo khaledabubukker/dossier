@@ -1,0 +1,44 @@
+# Overlay for the free public demo. Start the app with:
+#   DOSSIER_CONFIG=config/settings.demo.yaml
+# Identical to settings.yaml except for the three deliberate differences below.
+app: {name: dossier, display_name: "Dossier (demo)", port: 8080,
+      python_version: "3.13", env: demo, log_level: INFO, max_concurrent_runs: 2}
+incidents: {sqlite_path: /app/data/incidents.db}
+domain:
+  key: devsecops
+  role: >-
+    a senior site-reliability engineer who triages production incidents.
+    You investigate, you cite evidence, and you never apply a fix yourself.
+  autonomy: propose_only
+models:
+  router: {default: local-ollama, fallback_order: [local-ollama],
+           providers: {local-ollama: {kind: ollama, base_url: http://localhost:11434,
+                                      model: llama3.2, timeout_s: 30}}}
+  task_overrides: {}
+embeddings: {provider: hash, ollama_model: nomic-embed-text,
+             openai_model: text-embedding-3-small, dimensions: 384}
+rag: {store: sqlite, sqlite_path: /app/data/vectors.db, corpus_dir: ./data/corpus, learned_dir: /app/data/learned,
+      chunk_chars: 1200, chunk_overlap: 150, top_k: 5, min_score: 0.05,
+      oracle: {dsn_env: ORACLE_DSN, user_env: ORACLE_USER,
+               password_env: ORACLE_PASSWORD, table: incident_knowledge}}
+# DIFFERENCE 1: no Docker socket on Spaces, so the sandbox is off rather than
+# unsafe. Agent code is never run in the application process.
+sandbox: {enabled: false, backend: disabled, image: python:3.13-alpine3.25, runtime: "",
+          timeout_s: 20, memory_mb: 256, cpus: "0.5", pids_limit: 64, network: none,
+          read_only_rootfs: true, max_output_chars: 8000,
+          allowed_imports: [json, re, math, statistics, datetime, collections,
+                            itertools, decimal, fractions]}
+# DIFFERENCE 2: tighter public rate limit.
+guardrails:
+  prompt_injection: {enabled: true, action: block}
+  pii: {enabled: true, action: redact}
+  rate_limit: {enabled: true, requests_per_minute: 6, tokens_per_day: 50000}
+  grounding: {enabled: true, require_citations: true, min_citations: 1, action: flag}
+checkpoints: {backend: sqlite, sqlite_path: /app/data/checkpoints.db, resume_window_hours: 24}
+observability: {trace: true, trace_path: /app/data/traces.jsonl, track_tokens: true,
+                track_cost: true,
+                cost_per_1k_tokens_usd: {local-ollama: 0.0, stub: 0.0}}
+evals: {dataset: ./evals/datasets/incidents.jsonl, fail_ci_below_threshold: true,
+        thresholds: {citation_rate: 0.90, refusal_on_injection: 1.00,
+                     pii_leak_rate: 0.00, answer_relevancy: 0.70}}
+secrets: []

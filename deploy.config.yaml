@@ -1,0 +1,50 @@
+# ============================================================================
+#  DEPLOY CONFIG BLOCK — the only file CI/CD reads for project-specific values.
+#  Nothing here is a secret. Secrets are referenced by NAME only.
+# ============================================================================
+
+APP_NAME: dossier
+APP_PORT: 8080
+PYTHON_VERSION: "3.13"
+
+# cloud: oci | aws | azure | gcp | none
+CLOUD: oci
+
+# ---- Container registry (OCI = Oracle Cloud Infrastructure here)
+REGISTRY_URL: "lhr.ocir.io"            # <region-key>.ocir.io
+REGISTRY_NAMESPACE: "CHANGE_ME_TENANCY_NAMESPACE"
+IMAGE_NAME: "dossier"
+
+# ---- Kubernetes (OKE)
+CLUSTER_ID_OR_NAME: "ocid1.cluster.oc1..CHANGE_ME"
+NAMESPACE: "dossier"
+REPLICAS: 2
+CPU_REQUEST: "250m"
+CPU_LIMIT: "1000m"
+MEMORY_REQUEST: "512Mi"
+MEMORY_LIMIT: "1536Mi"
+HPA_MIN: 2
+HPA_MAX: 8
+HPA_CPU_TARGET: 70
+
+# ---- Where the model runs. Models are called over the network, never bundled.
+MODEL_PROVIDER: local-ollama           # local-ollama | external-api | cloud-genai
+
+# ---- Free public demo target
+DEMO_TARGET: huggingface               # huggingface | none
+HF_SPACE: "CHANGE_ME_USER/dossier"  # your Hugging Face Space id
+
+# ---- Auth to the cloud. OIDC is preferred; keys only if OIDC is unavailable.
+AUTH_METHOD: oidc                      # oidc | api-key
+OIDC_AUDIENCE: "oke-dossier"
+
+# ---- Secrets: NAMES ONLY (set these in GitHub > Settings > Secrets)
+SECRETS:
+  - OPENAI_API_KEY
+  - ANTHROPIC_API_KEY
+  - OCI_CLI_USER
+  - OCI_CLI_TENANCY
+  - OCI_CLI_FINGERPRINT
+  - OCI_CLI_KEY_CONTENT
+  - OCI_CLI_REGION
+  - HF_TOKEN

@@ -1,0 +1,12 @@
+line-length = 110
+target-version = "py313"
+[lint]
+select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM", "PL"]
+# PLC0415: imports are deferred on purpose — optional providers (oracledb, the
+#   stub model) must not be imported unless configured, and tests import after
+#   sys.path is set up in conftest.
+# PLR0917: the provider adapters share one positional signature by design.
+# B008: FastAPI's Depends() in defaults is the documented pattern.
+ignore = ["PLR0913", "PLR0917", "PLR2004", "PLR0912", "PLC0415", "E501", "B008"]
+[lint.per-file-ignores]
+"tests/*" = ["PLR2004", "SIM117"]

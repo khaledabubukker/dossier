@@ -1,0 +1,16 @@
+.git
+.github
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+.venv
+venv
+data/*.db
+data/learned/
+data/*.jsonl
+evals/results
+*.md
+!README.md
+!QUICKSTART-WINDOWS.md
+.env

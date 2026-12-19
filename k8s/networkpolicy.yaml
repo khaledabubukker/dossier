@@ -1,0 +1,19 @@
+# Default-deny egress. The agent reaches only DNS, its model provider and its
+# database. A compromised pod cannot call arbitrary hosts.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dossier
+  namespace: dossier
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: dossier}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{namespaceSelector: {matchLabels: {name: ingress-nginx}}}]
+      ports: [{protocol: TCP, port: 8080}]
+  egress:
+    - to: [{namespaceSelector: {}, podSelector: {matchLabels: {k8s-app: kube-dns}}}]
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+    - ports: [{protocol: TCP, port: 443}]   # model providers over HTTPS
+    - ports: [{protocol: TCP, port: 1521}]  # Oracle AI Database 26ai

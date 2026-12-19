@@ -1,0 +1,175 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, test and evaluate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # The whole pipeline runs on the offline stub model: no API key is ever
+      # needed to validate a pull request, and CI cannot be broken by a
+      # provider outage or a rate limit.
+      DOSSIER_STUB_LLM: "1"
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Read the deploy config block
+        id: cfg
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import re, pathlib
+          text = pathlib.Path("deploy.config.yaml").read_text()
+          def val(key, default=""):
+              m = re.search(rf'^{key}:\s*"?([^"\n#]+)"?', text, re.M)
+              return (m.group(1).strip() if m else default)
+          print(f"python_version={val('PYTHON_VERSION', '3.13')}")
+          print(f"app_name={val('APP_NAME', 'app')}")
+          PY
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ steps.cfg.outputs.python_version }}
+          cache: pip
+
+      - name: Install the way a user does
+        # Editable install, not just requirements: this is what proves the
+        # `dossier` entry point and the packaging metadata still work.
+        run: pip install -e ".[dev]"
+
+      - name: Lint
+        run: ruff check src tests evals
+
+      - name: Unit and integration tests
+        run: python -m pytest tests -q --junitxml=test-results.xml
+
+      - name: CLI entry points still work
+        run: |
+          dossier doctor || true     # reports no Docker on the runner; not fatal here
+          dossier ingest
+          dossier triage "CI smoke test incident" \
+            -d "QueuePool limit of size 10 overflow 5 reached during the CI smoke test" \
+            -s '{"p95":[180,4200,3900]}'
+          dossier list
+
+      - name: Small-model robustness
+        # The graph must survive a model that mangles its JSON; these cover the
+        # output shapes a 3B model actually produces.
+        run: python -m pytest tests/test_small_model.py -q
+
+      - name: Agent evaluation gate
+        # Fails the build if citation rate, injection refusal or PII leakage
+        # regress past the thresholds in config/settings.yaml.
+        run: python evals/run_evals.py
+
+      - name: Upload eval report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report
+          path: |
+            evals/results/latest.json
+            test-results.xml
+          retention-days: 30
+
+  security:
+    name: Dependency and image scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Scan dependencies and config
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: sarif
+          output: trivy-fs.sarif
+          severity: CRITICAL,HIGH
+          exit-code: '0'
+
+      - name: Build image for scanning
+        run: docker build -t scan-target:${{ github.sha }} .
+
+      - name: Scan the image
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          scan-type: image
+          image-ref: scan-target:${{ github.sha }}
+          format: sarif
+          output: trivy-image.sarif
+          severity: CRITICAL,HIGH
+          exit-code: '0'
+
+      - name: Publish findings
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: .
+          category: trivy
+
+  sandbox-isolation:
+    name: Verify sandbox isolation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: pip install -r requirements-dev.txt
+      - run: docker pull python:3.13-alpine3.25
+
+      - name: Agent-written code must not escape the sandbox
+        env:
+          DOSSIER_STUB_LLM: "1"
+        run: |
+          PYTHONPATH=src python - <<'PY'
+          import sys
+          from dossier.sandbox.runner import SandboxRunner
+          r = SandboxRunner()
+          assert r.available(), "sandbox backend unavailable"
+          failures = []
+
+          ok = r.run("import json\nprint(json.dumps({'ok': True}))", data=[1, 2, 3])
+          if not ok.ok:
+              failures.append(f"legitimate code failed: {ok.stderr or ok.rejected_reason}")
+
+          for name, code in [
+              ("network",    "import socket; socket.socket().connect(('1.1.1.1', 80))"),
+              ("host files", "print(open('/etc/shadow').read())"),
+              ("shell",      "import os; os.system('id')"),
+              ("subprocess", "import subprocess; subprocess.run(['id'])"),
+          ]:
+              res = r.run(code)
+              if res.ok:
+                  failures.append(f"ESCAPE: {name} was allowed to run")
+
+          spin = r.run("while True: pass")
+          if spin.ok:
+              failures.append("ESCAPE: infinite loop was not killed")
+
+          bomb = r.run("import itertools\nx = list(itertools.repeat(0, 10**9))\nprint('allocated')")
+          if bomb.ok and "allocated" in bomb.stdout:
+              failures.append("ESCAPE: memory limit not enforced")
+
+          if failures:
+              print("\n".join(failures)); sys.exit(1)
+          print("sandbox isolation verified")
+          PY

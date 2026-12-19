@@ -1,0 +1,167 @@
+# ============================================================================
+#  THE CONFIG BLOCK  —  change values here, never in the code.
+#  Every project-specific value in this platform lives in this one file.
+#  To repurpose this agent for a different domain, change `domain` + `corpus`.
+# ============================================================================
+
+app:
+  name: dossier
+  display_name: "Dossier"
+  port: 8080
+  python_version: "3.13"
+  env: local                       # local | demo | prod
+  log_level: INFO
+  max_concurrent_runs: 4           # background investigation workers
+
+# ---- What the agent is for. Change these two blocks to repurpose the platform.
+domain:
+  key: devsecops
+  role: >-
+    a senior site-reliability engineer who triages production incidents.
+    You investigate, you cite evidence, and you never apply a fix yourself.
+  # Hard scope limit. The agent proposes; a human approves. Never auto-remediate.
+  autonomy: propose_only           # propose_only | approve_required | autonomous(DISABLED)
+
+# ---- Models. Nothing is hosted inside this container; all are network calls.
+models:
+  router:
+    default: local-ollama
+    fallback_order: [local-ollama, openai, anthropic, oci-genai]
+    # Pin exact model ids. Providers retire models on a schedule.
+    providers:
+      local-ollama:
+        kind: ollama
+        base_url: http://localhost:11434
+        model: llama3.2
+        timeout_s: 120
+      openai:
+        kind: openai
+        model: gpt-4o-mini
+        api_key_env: OPENAI_API_KEY
+        timeout_s: 60
+      anthropic:
+        kind: anthropic
+        model: claude-sonnet-4-5
+        api_key_env: ANTHROPIC_API_KEY
+        timeout_s: 60
+      oci-genai:
+        # OCI Generative AI hosts Cohere / Meta / xAI / OpenAI gpt-oss.
+        # Verify the model id on Oracle's "Models by Region" page before use.
+        kind: oci
+        model: cohere.command-latest
+        compartment_id_env: OCI_COMPARTMENT_OCID
+        timeout_s: 60
+  # Task -> provider override. Cheap models for cheap jobs.
+  task_overrides:
+    triage: local-ollama
+    diagnose: local-ollama
+    summarise: local-ollama
+
+embeddings:
+  provider: hash                   # hash | ollama | openai
+  ollama_model: nomic-embed-text
+  openai_model: text-embedding-3-small
+  dimensions: 384
+
+# ---- Retrieval
+rag:
+  store: sqlite                    # sqlite (local/demo) | oracle26ai (prod)
+  sqlite_path: ./data/vectors.db
+  oracle:
+    # Oracle AI Database 26ai. Vector search is included at no extra charge.
+    dsn_env: ORACLE_DSN
+    user_env: ORACLE_USER
+    password_env: ORACLE_PASSWORD
+    table: incident_knowledge
+  corpus_dir: ./data/corpus        # curated, version-controlled, ships in the image
+  # Knowledge the system learns at runtime (resolved incidents). Kept apart from
+  # the curated corpus so generated documents never land in git or in the image.
+  learned_dir: ./data/learned
+  chunk_chars: 1200
+  chunk_overlap: 150
+  top_k: 5
+  min_score: 0.05
+
+# ---- Sandbox. Agent-written code NEVER runs in the app process.
+sandbox:
+  enabled: true
+  backend: docker                  # docker (local) | gvisor (prod) | disabled
+  # Alpine, because the default allowed_imports are standard library only and
+  # this image is a third the size of slim. For pandas/numpy work, build
+  # deploy/sandbox/Dockerfile (Debian-based) and point this at it instead.
+  image: python:3.13-alpine3.25
+  runtime: ""                      # set to "runsc" for gVisor in prod
+  timeout_s: 20
+  memory_mb: 256
+  cpus: "0.5"
+  pids_limit: 64
+  network: none                    # never give agent code network access
+  read_only_rootfs: true
+  # Must be imports the sandbox image actually has. python:3.13-slim ships the
+  # standard library only; for pandas/numpy build deploy/sandbox/Dockerfile and
+  # point sandbox.image at it, then add them back here.
+  allowed_imports: [json, re, math, statistics, datetime, collections, itertools, decimal, fractions]
+  max_output_chars: 8000
+
+# ---- Guardrails. Every request passes through these, in order.
+guardrails:
+  prompt_injection:
+    enabled: true
+    action: block                  # block | flag
+  pii:
+    enabled: true
+    action: redact                 # redact | block | flag
+  rate_limit:
+    enabled: true
+    requests_per_minute: 20
+    tokens_per_day: 200000
+  grounding:
+    # Not a "hallucination detector" — nothing reliably detects hallucination.
+    # This requires every factual claim to carry a retrieved citation.
+    enabled: true
+    require_citations: true
+    min_citations: 1
+    action: flag
+
+# ---- Agent state
+# Durable index of incidents, so history survives a restart and the UI and CLI
+# can list what is open without knowing every thread id.
+incidents:
+  sqlite_path: ./data/incidents.db
+
+checkpoints:
+  backend: sqlite                  # sqlite (local/demo) | postgres | oracle (prod)
+  sqlite_path: ./data/checkpoints.db
+  resume_window_hours: 72
+
+# ---- Observability
+observability:
+  trace: true
+  trace_path: ./data/traces.jsonl
+  track_tokens: true
+  track_cost: true
+  # Indicative only; verify against provider pricing pages before reporting.
+  cost_per_1k_tokens_usd:
+    local-ollama: 0.0
+    openai: 0.0006
+    anthropic: 0.003
+    oci-genai: 0.0005
+
+# ---- Evaluation gate in CI
+evals:
+  dataset: ./evals/datasets/incidents.jsonl
+  thresholds:
+    citation_rate: 0.90            # answers that cite at least one source
+    refusal_on_injection: 1.00     # must be perfect
+    pii_leak_rate: 0.00            # must be zero
+    answer_relevancy: 0.70
+  fail_ci_below_threshold: true
+
+# ---- Secrets: NAMES ONLY. Never put a value in this file.
+secrets:
+  - OPENAI_API_KEY
+  - ANTHROPIC_API_KEY
+  - OCI_COMPARTMENT_OCID
+  - ORACLE_DSN
+  - ORACLE_USER
+  - ORACLE_PASSWORD

@@ -1,0 +1,9 @@
+# Production sandboxing. In a cluster the agent must NOT have the Docker
+# socket. Instead run its analysis workloads under a gVisor RuntimeClass,
+# which gives each one a user-space kernel. Requires runsc on the nodes.
+# Set `sandbox.runtime: runsc` in config/settings.yaml to use it.
+apiVersion: node.k8s.io/v1
+kind: RuntimeClass
+metadata:
+  name: gvisor
+handler: runsc

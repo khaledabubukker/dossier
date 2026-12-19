@@ -1,0 +1,40 @@
+# Local development.
+#
+# The agent's sandbox launches a sibling container per analysis, so it needs the
+# host Docker socket. That socket is root-equivalent on the host: mount it only
+# on your own machine. In a cluster, do NOT mount it — use the gVisor
+# RuntimeClass in k8s/runtimeclass-gvisor.yaml instead.
+#
+# DOCKER_GID must match the socket's group on your host:
+#     export DOCKER_GID=$(stat -c '%g' /var/run/docker.sock)   # Linux
+#     export DOCKER_GID=0                                      # Docker Desktop (mac/Windows)
+services:
+  dossier:
+    build:
+      context: .
+      args:
+        DOCKER_GID: "${DOCKER_GID:-999}"
+    image: dossier:dev
+    ports:
+      - "8080:8080"
+    group_add:
+      - "${DOCKER_GID:-999}"
+    environment:
+      APP_ENV: local
+      DOSSIER_STUB_LLM: "${DOSSIER_STUB_LLM:-0}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      # Reach an Ollama server on the host, not inside this container.
+      OLLAMA_BASE_URL: "http://host.docker.internal:11434"
+      # The sandbox image is pulled on the HOST daemon, not inside this container.
+      SANDBOX_IMAGE: "python:3.13-slim"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

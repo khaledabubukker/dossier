@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.pytest_cache/
+.ruff_cache/
+
+# Local state. The corpus under data/corpus/ IS committed; everything else
+# under data/ is generated at runtime, including SQLite's WAL sidecars.
+data/*.db
+data/*.db-shm
+data/*.db-wal
+data/traces.jsonl
+data/learned/
+evals/results/
