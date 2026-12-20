@@ -14,3 +14,5 @@ data/*.db-wal
 data/traces.jsonl
 data/learned/
 evals/results/
+
+*.egg-info/

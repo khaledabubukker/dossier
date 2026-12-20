@@ -94,6 +94,14 @@ def test_deploy_workflow_publishes_the_space_readme_at_root():
         "the Space would receive a README with no frontmatter"
 
 
+def test_space_build_bakes_in_demo_env_and_uid_1000():
+    wf = (ROOT / ".github" / "workflows" / "deploy.yml").read_text()
+    assert "cat deploy/huggingface/Dockerfile.append >> Dockerfile" in wf
+    tail = (ROOT / "deploy" / "huggingface" / "Dockerfile.append").read_text()
+    assert "APP_ENV=demo" in tail and "DOSSIER_STUB_LLM=1" in tail
+    assert "USER 1000" in tail and "chown -R 1000:1000 /app/data" in tail
+
+
 def test_app_env_selects_the_matching_overlay(monkeypatch):
     from dossier.config import load_settings
     monkeypatch.delenv("DOSSIER_CONFIG", raising=False)

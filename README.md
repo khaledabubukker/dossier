@@ -364,6 +364,12 @@ into the image.
 
 ## Honest limitations
 
+- **Authentication is one optional shared secret.** Set `DOSSIER_API_KEY` and every
+  state-changing endpoint requires it. It is not per-person identity: the `approver`
+  name on an approval is self-declared. Put the service behind SSO or a gateway
+  before treating an approval as attested. With no key set the endpoints are open,
+  which is intended only for the offline demo and local use.
+
 - The **hash embedder has no semantics**; it matches shared vocabulary. BM25 carries
   most of the retrieval quality in the default setup. Switch
   `embeddings.provider` to `ollama` or `openai` for real semantic retrieval.

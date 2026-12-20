@@ -1,0 +1,13 @@
+
+# ---------------------------------------------------------------------------
+# Appended to the repo-root Dockerfile by deploy.yml, for the Hugging Face
+# Space build only. The Space's README frontmatter does not reliably set
+# environment variables, so the demo settings are baked in here instead.
+# Spaces also runs containers as uid 1000, so the state directory must be
+# writable by that user.
+# ---------------------------------------------------------------------------
+ENV APP_ENV=demo \
+    DOSSIER_STUB_LLM=1
+USER root
+RUN mkdir -p /app/data && chown -R 1000:1000 /app/data
+USER 1000
