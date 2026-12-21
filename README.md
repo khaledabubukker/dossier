@@ -4,6 +4,10 @@
 
 **[Live demo](https://dossier-x42j.onrender.com)** · runs offline, no API key, sleeps when idle
 
+![Dossier demo: report an incident, review the cited proposal, approve as a named human, and see a prompt injection blocked](docs/demo.gif)
+
+*Recorded in demo mode with the offline stub model. The live link may take about a minute to wake from sleep.*
+
 An autonomous incident-triage agent that **investigates and proposes, but never
 applies**. It classifies an incident, retrieves the matching runbooks and
 post-mortems, writes and executes analysis code inside a locked-down sandbox,
