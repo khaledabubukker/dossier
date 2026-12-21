@@ -291,10 +291,16 @@ function render(d){
   $("out").innerHTML = h || '<p class="muted">No output.</p>';
 }
 
-async function api(method, url, body){
+async function api(method, url, body, retried){
   const opts = {method, headers: body ? {"Content-Type":"application/json"} : {}};
+  let key = ""; try { key = sessionStorage.getItem("dossier_key") || ""; } catch {}
+  if (key) opts.headers["X-API-Key"] = key;
   if (body) opts.body = JSON.stringify(body);
   const r = await fetch(url, opts);
+  if (r.status === 401 && !retried) {
+    const k = window.prompt("This Dossier server needs an API key:");
+    if (k) { try { sessionStorage.setItem("dossier_key", k); } catch {} return api(method, url, body, true); }
+  }
   const text = await r.text();
   let d; try { d = JSON.parse(text); } catch { d = {detail: text}; }
   if (!r.ok) throw new Error(d.detail || `Request failed (${r.status})`);

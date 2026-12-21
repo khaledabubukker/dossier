@@ -68,6 +68,7 @@ jobs:
           # README on a throwaway commit, pushed only to the Space remote.
           cp README.md docs/README-repo.md 2>/dev/null || true
           cp deploy/huggingface/README.md README.md
+          cat deploy/huggingface/Dockerfile.append >> Dockerfile
 
           git checkout -b space-deploy
           git add -A

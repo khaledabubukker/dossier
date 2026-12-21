@@ -21,6 +21,7 @@ from ..agent.postmortem import render_postmortem
 from ..config import REPO_ROOT, settings
 from ..obs.trace import usage_summary
 from ..store.incidents import IncidentIndex, IncidentRecord
+from .auth import auth_mode, require_api_key
 from .runner import IncidentRunner
 from .schemas import (
     ApprovalRequest,
@@ -49,6 +50,8 @@ async def lifespan(app: FastAPI):
             log.info("ingested %s chunks into the knowledge store", n)
     except Exception:  # noqa: BLE001 - never block startup on ingest
         log.exception("corpus ingest failed; retrieval will return nothing")
+    if auth_mode() == "open" and s.env != "demo":
+        log.warning("DOSSIER_API_KEY is not set: state-changing endpoints are open")
     index = IncidentIndex(s.writable_path("incidents.sqlite_path", "./data/incidents.db"))
     _state["agent"] = agent
     _state["settings"] = s
@@ -113,6 +116,7 @@ def ready(agent: IncidentAgent = Depends(get_agent)) -> dict[str, Any]:
         # failure mode this service has.
         "sandbox": agent.sandbox.diagnose(),
         "autonomy": str(agent.s.get("domain.autonomy")),
+        "auth": auth_mode(),
         "config": agent.s.path.name,
         "env_overrides": len(getattr(agent.s, "env_overrides", []) or []),
     }
@@ -123,7 +127,7 @@ def usage() -> dict[str, Any]:
     return usage_summary(settings())
 
 
-@app.post("/incidents", response_model=IncidentResponse, status_code=202)
+@app.post("/incidents", response_model=IncidentResponse, status_code=202, dependencies=[Depends(require_api_key)])
 def create_incident(
     body: IncidentRequest,
     request: Request,
@@ -191,7 +195,7 @@ def get_incident(
     return _to_response(thread_id, state, running=running)
 
 
-@app.post("/incidents/{thread_id}/approval", response_model=IncidentResponse)
+@app.post("/incidents/{thread_id}/approval", response_model=IncidentResponse, dependencies=[Depends(require_api_key)])
 def decide(
     thread_id: str,
     body: ApprovalRequest,
@@ -229,7 +233,7 @@ def postmortem(
     return render_postmortem(state, record=index.get(thread_id))
 
 
-@app.post("/incidents/{thread_id}/learn")
+@app.post("/incidents/{thread_id}/learn", dependencies=[Depends(require_api_key)])
 def learn_from_incident(
     thread_id: str,
     agent: IncidentAgent = Depends(get_agent),
@@ -259,7 +263,7 @@ def learn_from_incident(
             "documents_in_store": agent.rag.store.count()}
 
 
-@app.post("/webhooks/alert", response_model=WebhookResponse, status_code=202)
+@app.post("/webhooks/alert", response_model=WebhookResponse, status_code=202, dependencies=[Depends(require_api_key)])
 def alert_webhook(
     payload: dict[str, Any],
     request: Request,
